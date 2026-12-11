@@ -20,7 +20,12 @@ export function createS3Storage(cfg: {
 		region: cfg.region,
 		credentials: { accessKeyId: cfg.accessKeyId, secretAccessKey: cfg.secretAccessKey },
 		// R2 and MinIO both work with path-style addressing.
-		forcePathStyle: true
+		forcePathStyle: true,
+		// Otherwise the SDK puts a CRC32 of the (empty) request body into presigned upload URLs,
+		// and R2 rejects every real upload as a checksum mismatch. Size is still enforced by
+		// the signed content-length, and the server checks the file after upload.
+		requestChecksumCalculation: 'WHEN_REQUIRED',
+		responseChecksumValidation: 'WHEN_REQUIRED'
 	});
 	const Bucket = cfg.bucket;
 
