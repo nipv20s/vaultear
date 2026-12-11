@@ -93,8 +93,8 @@ Vercel has no persistent disk, so you need a hosted database and object storage.
    | --- | --- |
    | `AUTH_SECRET` | 32+ random characters |
    | `SETUP_TOKEN` | random string, remove after setup |
-   | `DATABASE_URL` | `libsql://…` from Turso |
-   | `DATABASE_AUTH_TOKEN` | Turso token |
+   | `DATABASE_URL` | `libsql://…` from Turso (or connect the Turso integration, which sets `TURSO_DATABASE_URL`) |
+   | `DATABASE_AUTH_TOKEN` | Turso token (or `TURSO_AUTH_TOKEN` from the integration) |
    | `STORAGE_DRIVER` | `s3` |
    | `S3_ENDPOINT` | `https://<account-id>.r2.cloudflarestorage.com` |
    | `S3_BUCKET` | bucket name |
@@ -124,6 +124,7 @@ For the smallest attack surface, run it on a private network such as Tailscale a
 | `SETUP_TOKEN` | unset | Enables `/setup` until the owner exists |
 | `DATABASE_URL` | `file:./data/vaultear.db` | libSQL URL or local file |
 | `DATABASE_AUTH_TOKEN` | unset | Turso token |
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | unset | Set by the Turso integration on Vercel; used when the two above are unset |
 | `STORAGE_DRIVER` | `local` | `local` (disk) or `s3` (R2, MinIO, any S3 API) |
 | `LOCAL_STORAGE_DIR` | `./data/blobs` | Where `local` stores files |
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | | For `s3` |

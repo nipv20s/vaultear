@@ -15,10 +15,12 @@ const int = (fallback: number, min: number, max: number) =>
  */
 export const variables = defineEnvVars({
 	DATABASE_URL: {
-		description: 'libSQL URL: libsql://… for Turso, or file:./data/vaultear.db locally',
-		schema: z.string().default('file:./data/vaultear.db')
+		description: 'libSQL URL: libsql://… for Turso, or file:./data/vaultear.db locally (the default)',
+		schema: optional
 	},
 	DATABASE_AUTH_TOKEN: { description: 'Turso auth token (not needed for a local file)', schema: optional },
+	TURSO_DATABASE_URL: { description: 'Set by the Turso integration on Vercel; used when DATABASE_URL is unset', schema: optional },
+	TURSO_AUTH_TOKEN: { description: 'Set by the Turso integration on Vercel; used when DATABASE_AUTH_TOKEN is unset', schema: optional },
 	AUTH_SECRET: {
 		description: 'At least 32 random characters. Signs local storage URLs and salts IP hashes.',
 		schema: z.string().min(32, 'AUTH_SECRET must be at least 32 characters')
