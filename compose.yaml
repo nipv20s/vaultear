@@ -1,0 +1,50 @@
+# Self-hosted VaultEar. Files and the database live in ./data.
+#   cp .env.example .env   # then fill in AUTH_SECRET, SETUP_TOKEN and ORIGIN
+#   docker compose up -d
+services:
+  vaultear:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Must be the exact URL people open, or SvelteKit rejects form submissions (CSRF protection).
+      ORIGIN: ${ORIGIN:-http://localhost:3000}
+      # Behind a reverse proxy, name the header that carries the client IP (used for rate limits):
+      # ADDRESS_HEADER: X-Forwarded-For
+      # XFF_DEPTH: "1"
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./data:/app/data
+
+  # Optional companion worker for the YouTube (yt-dlp) plugin. Create a token in
+  # Admin → Workers, put it in .env as VAULTEAR_WORKER_TOKEN, then:
+  #   docker compose --profile worker up -d
+  # It talks to the app over the internal network. YouTube often blocks datacenter IPs,
+  # so this works best when the stack runs at home.
+  worker:
+    profiles: ["worker"]
+    build: ./worker
+    restart: unless-stopped
+    depends_on: [vaultear]
+    environment:
+      VAULTEAR_URL: http://vaultear:3000
+      ALLOW_INSECURE_HTTP: "1" # plain HTTP is fine on the private Docker network
+      VAULTEAR_WORKER_TOKEN: ${VAULTEAR_WORKER_TOKEN:-} # the worker exits with a clear message if unset
+
+  # Optional S3-compatible storage. Start with: docker compose --profile s3 up -d
+  # then set STORAGE_DRIVER=s3, S3_ENDPOINT=http://localhost:9000 (as browsers see it),
+  # S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY in .env, and create the bucket.
+  minio:
+    profiles: ["s3"]
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-vaultear}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:-change-me-please}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - ./data/minio:/data

@@ -1,0 +1,53 @@
+{
+	"name": "vaultear",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"imports": {
+		"#lib": "./src/lib/index.js",
+		"#lib/*": "./src/lib/*"
+	},
+	"scripts": {
+		"dev": "vite dev",
+		"build": "vite build",
+		"vercel-build": "node scripts/migrate.js && vite build",
+		"preview": "vite preview",
+		"start": "node scripts/migrate.js && node build",
+		"prepare": "svelte-kit sync || echo ''",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc -p src/service-worker",
+		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
+		"test": "node scripts/test.js run && node --test worker/",
+		"db:generate": "drizzle-kit generate",
+		"db:migrate": "node --env-file-if-exists=.env scripts/migrate.js",
+		"db:studio": "drizzle-kit studio",
+		"test:e2e": "playwright test"
+	},
+	"devDependencies": {
+		"@playwright/test": "^1.66.0",
+		"@sveltejs/adapter-node": "^6.0.7",
+		"@sveltejs/adapter-vercel": "^7.0.5",
+		"@sveltejs/kit": "^3.2.0",
+		"@sveltejs/vite-plugin-svelte": "^7.3.1",
+		"@types/node": "^26.6.12",
+		"drizzle-kit": "^0.31.11",
+		"svelte": "^5.57.3",
+		"svelte-check": "^4.7.8",
+		"typescript": "^6.0.3",
+		"vite": "^8.3.8",
+		"vitest": "5.0.5"
+	},
+	"dependencies": {
+		"@aws-sdk/client-s3": "^3.1189.0",
+		"@aws-sdk/s3-request-presigner": "^3.1189.0",
+		"@libsql/client": "^0.18.0",
+		"@node-rs/argon2": "^2.2.2",
+		"drizzle-orm": "^0.45.4",
+		"music-metadata": "^13.2.2",
+		"zod": "^4.6.7"
+	},
+	"description": "Private, invite-only music streaming for you and a few friends. Mobile-first PWA.",
+	"license": "AGPL-3.0-only",
+	"engines": {
+		"node": ">=22.12"
+	}
+}
