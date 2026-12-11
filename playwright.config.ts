@@ -21,7 +21,7 @@ export default defineConfig({
 	projects: [{ name: 'mobile', use: { ...devices['Pixel 7'], channel: process.env.PW_CHANNEL ?? 'msedge' } }],
 	webServer: {
 		command:
-			"node -e \"require('fs').rmSync('data/e2e',{recursive:true,force:true})\" && node --env-file=.env scripts/migrate.js && node --env-file=.env build",
+			"node -e \"require('fs').rmSync('data/e2e',{recursive:true,force:true})\" && node --env-file=.env scripts/migrate.js && node --env-file=.env scripts/serve.js",
 		url: `${BASE}/login`,
 		reuseExistingServer: false,
 		timeout: 60_000,
@@ -30,7 +30,9 @@ export default defineConfig({
 			ORIGIN: BASE,
 			DATABASE_URL: 'file:./data/e2e/vaultear.db',
 			STORAGE_DRIVER: 'local',
-			LOCAL_STORAGE_DIR: './data/e2e/blobs'
+			LOCAL_STORAGE_DIR: './data/e2e/blobs',
+			// 1 MB, so the Usage meter shows a visible share after a few test uploads.
+			STORAGE_BUDGET_MB: '1'
 		}
 	}
 });

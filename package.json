@@ -12,7 +12,7 @@
 		"build": "vite build",
 		"vercel-build": "node scripts/migrate.js && vite build",
 		"preview": "vite preview",
-		"start": "node scripts/migrate.js && node build",
+		"start": "node --env-file-if-exists=.env scripts/migrate.js && node --env-file-if-exists=.env scripts/serve.js",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc -p src/service-worker",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
@@ -20,7 +20,8 @@
 		"db:generate": "drizzle-kit generate",
 		"db:migrate": "node --env-file-if-exists=.env scripts/migrate.js",
 		"db:studio": "drizzle-kit studio",
-		"test:e2e": "playwright test"
+		"test:e2e": "playwright test",
+		"screenshots": "playwright test -c playwright.screenshots.config.ts"
 	},
 	"devDependencies": {
 		"@playwright/test": "^1.66.0",

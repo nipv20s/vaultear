@@ -18,6 +18,27 @@ const PUBLIC_EXACT = new Set(['/manifest.webmanifest', '/favicon.svg', '/robots.
 const isPublic = (path: string) =>
 	PUBLIC_EXACT.has(path) || PUBLIC_PREFIXES.some((p) => path === p.replace(/\/$/, '') || path.startsWith(p));
 
+/**
+ * Largest request body outside /api/blob uploads. Forms and JSON calls are a few KB; capping them
+ * here, before anything reads the body, lets the server's own limit (BODY_SIZE_LIMIT) be large
+ * enough for local-storage uploads without exposing every other route to huge bodies.
+ */
+const MAX_BODY_BYTES = 1024 * 1024;
+
+/** A response for bodies that are too large or of unknown length, or null to continue. */
+function bodyLimit(request: Request, path: string): Response | null {
+	if (['GET', 'HEAD', 'OPTIONS'].includes(request.method) || !request.body) return null;
+	// /api/blob counts the bytes it streams and stops at the size approved for that upload.
+	if (request.method === 'PUT' && path.startsWith('/api/blob/')) return null;
+	const length = request.headers.get('content-length');
+	// Browsers always send Content-Length for forms and fetch(); a chunked body could be any size.
+	if (length === null) return new Response('Length required', { status: 411 });
+	if (!/^\d+$/.test(length) || Number(length) > MAX_BODY_BYTES) {
+		return new Response('Request body too large', { status: 413 });
+	}
+	return null;
+}
+
 const SECURITY_HEADERS: Record<string, string> = {
 	'X-Content-Type-Options': 'nosniff',
 	'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -30,6 +51,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const { url, request, cookies } = event;
 	const path = url.pathname;
 	const isApi = path.startsWith('/api/');
+	const tooBig = bodyLimit(request, path);
+	if (tooBig) return tooBig;
 	await dbReady();
 
 	// CSRF for JSON APIs. SvelteKit already checks form posts; fetch() calls with
