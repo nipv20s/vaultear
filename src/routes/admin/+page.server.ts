@@ -1,7 +1,7 @@
 import { error, fail } from '@sveltejs/kit';
 import { and, desc, eq, gt, inArray, isNull } from 'drizzle-orm';
 import { z } from 'zod';
-import { MAX_MEMBERS } from '$app/env/private';
+import { MAX_MEMBERS, STORAGE_BUDGET_MB } from '$app/env/private';
 import { audit } from '#lib/server/audit.ts';
 import { invalidateUserSessions } from '#lib/server/auth/session.ts';
 import { UUID_RE } from '#lib/server/crypto.ts';
@@ -26,11 +26,12 @@ import { IMPORT_DISCLAIMER, isPluginId, PLUGIN_IDS, PLUGINS } from '#lib/importe
 import { enabledPlugins, isLocked, setLocked, setPluginEnabled } from '#lib/server/settings.ts';
 import { createWorker, listWorkers, revokeWorker } from '#lib/server/workers.ts';
 import { storage } from '#lib/server/storage/index.ts';
+import { loadUsage } from '#lib/server/usage.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
 	const me = requireAdmin(event);
-	const [members, openInvites, log, locked, seats] = await Promise.all([
+	const [members, openInvites, log, locked, seats, usage] = await Promise.all([
 		db
 			.select({
 				id: users.id,
@@ -56,7 +57,8 @@ export const load: PageServerLoad = async (event) => {
 			.orderBy(desc(auditLog.createdAt))
 			.limit(50),
 		isLocked(),
-		seatsLeft()
+		seatsLeft(),
+		loadUsage()
 	]);
 	const isOwner = me.role === 'owner';
 	const [enabled, workerRows] = isOwner ? await Promise.all([enabledPlugins(), listWorkers()]) : [[], []];
@@ -69,6 +71,8 @@ export const load: PageServerLoad = async (event) => {
 		locked,
 		seats,
 		maxMembers: MAX_MEMBERS,
+		usage,
+		storageBudgetBytes: STORAGE_BUDGET_MB === null ? null : STORAGE_BUDGET_MB * 1024 * 1024,
 		// Plugins and workers are the owner's alone.
 		plugins: isOwner
 			? PLUGIN_IDS.map((id) => ({ id, name: PLUGINS[id].name, runs: PLUGINS[id].runs, description: PLUGINS[id].description, on: enabled.includes(id) }))

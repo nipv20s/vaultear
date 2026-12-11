@@ -47,5 +47,13 @@ export const variables = defineEnvVars({
 	LASTFM_API_KEY: { description: 'Optional Last.fm API key, used to fill in missing genres', schema: optional },
 	MAX_MEMBERS: { description: 'Invited members allowed besides the owner', schema: int(6, 1, 50) },
 	MAX_UPLOAD_MB: { description: 'Per-file upload cap', schema: int(200, 1, 2048) },
+	STORAGE_BUDGET_MB: {
+		description: 'Optional storage budget for the whole instance (e.g. 10240 for the R2 free tier). Admin shows usage against it.',
+		schema: z
+			.string()
+			.optional()
+			.transform((v) => (v === undefined || v === '' ? null : Number(v)))
+			.pipe(z.number().int().min(1).max(100_000_000).nullable())
+	},
 	DEFAULT_QUOTA_MB: { description: 'Storage quota for new members (owner is unlimited)', schema: int(20480, 100, 10_000_000) }
 });
