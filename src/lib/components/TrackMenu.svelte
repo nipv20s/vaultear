@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { KNOWN_GENRES } from '#lib/genres.ts';
+	import { downloads } from '#lib/offline.svelte.ts';
+	import { player } from '#lib/player.svelte.ts';
 	import type { TrackView } from '#lib/types.ts';
 	import Icon from './Icon.svelte';
 
@@ -73,7 +75,12 @@
 	async function openAdd() {
 		view = 'add';
 		const res = await fetch('/api/playlists').catch(() => null);
-		const all: { id: string; name: string; kind: string }[] = res?.ok ? await res.json() : [];
+		if (!res?.ok) {
+			message = navigator.onLine ? "Couldn't load your playlists" : "You're offline";
+			lists = [];
+			return;
+		}
+		const all: { id: string; name: string; kind: string }[] = await res.json();
 		lists = all.filter((p) => p.kind === 'manual');
 	}
 
@@ -117,7 +124,12 @@
 
 	async function deleteTrack() {
 		if (!confirm(`Delete "${track.title}"? This removes the file for good.`)) return;
-		if (await send(`/api/tracks/${track.id}`, 'DELETE')) done();
+		if (await send(`/api/tracks/${track.id}`, 'DELETE')) {
+			// The file is gone: stop it if it's playing, and drop any downloaded copy.
+			player.forget(track.id);
+			if (downloads.has(track.id)) await downloads.remove(track.id);
+			done();
+		}
 	}
 
 	function move(dir: -1 | 1) {

@@ -31,6 +31,8 @@
 
 	function setNum(i: number, n: string, slot?: 0 | 1) {
 		const r = rules.rules[i];
+		// An empty box is "not finished yet", not zero: keep the last value; `required` blocks saving.
+		if (n.trim() === '') return;
 		const v = Number(n);
 		if (!Number.isFinite(v)) return;
 		if (slot === undefined) rules.rules[i] = { ...r, value: v };
@@ -77,14 +79,15 @@
 					/>
 				{:else if Array.isArray(r.value)}
 					<span class="range value">
-						<input class="input" type="number" aria-label="Rule {i + 1} from" value={r.value[0]} oninput={(e) => setNum(i, e.currentTarget.value, 0)} />
+						<input class="input" type="number" required aria-label="Rule {i + 1} from" value={r.value[0]} oninput={(e) => setNum(i, e.currentTarget.value, 0)} />
 						<span class="muted">to</span>
-						<input class="input" type="number" aria-label="Rule {i + 1} to" value={r.value[1]} oninput={(e) => setNum(i, e.currentTarget.value, 1)} />
+						<input class="input" type="number" required aria-label="Rule {i + 1} to" value={r.value[1]} oninput={(e) => setNum(i, e.currentTarget.value, 1)} />
 					</span>
 				{:else}
 					<input
 						class="input value"
 						type="number"
+						required
 						min="0"
 						aria-label="Rule {i + 1} value"
 						value={r.value}

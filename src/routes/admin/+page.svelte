@@ -2,19 +2,46 @@
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import { formatBytes } from '#lib/media.ts';
+	import { budgetPercent } from '#lib/usage.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	let copied = $state(false);
+	let copyFailed = $state(false);
 
 	const isOwner = $derived(data.me.role === 'owner');
 	const canManage = (m: (typeof data.members)[number]) =>
 		m.role !== 'owner' && m.id !== data.me.id && (isOwner || m.role === 'member');
 
+	/**
+	 * The Clipboard API only exists on HTTPS (or localhost), so a self-hosted instance reached
+	 * over plain HTTP falls back to the older copy command, and failing that asks for a manual copy.
+	 */
 	async function copy(text: string) {
-		await navigator.clipboard.writeText(text);
-		copied = true;
-		setTimeout(() => (copied = false), 2000);
+		copyFailed = false;
+		try {
+			if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
+			else if (!legacyCopy(text)) throw new Error('copy unavailable');
+			copied = true;
+			setTimeout(() => (copied = false), 2000);
+		} catch {
+			copyFailed = true;
+		}
+	}
+
+	function legacyCopy(text: string) {
+		const area = document.createElement('textarea');
+		area.value = text;
+		area.setAttribute('readonly', '');
+		area.style.position = 'fixed';
+		area.style.opacity = '0';
+		document.body.append(area);
+		area.select();
+		try {
+			return document.execCommand('copy');
+		} finally {
+			area.remove();
+		}
 	}
 
 	const confirmSubmit = (msg: string) => (e: SubmitEvent) => {
@@ -22,6 +49,16 @@
 	};
 
 	const when = (ms: number) => new Date(ms).toLocaleString();
+
+	const budget = $derived(budgetPercent(data.usage.storedBytes, data.storageBudgetBytes));
+	const monthName = $derived(new Date(data.usage.monthStart).toLocaleString(undefined, { month: 'long', timeZone: 'UTC' }));
+	/** "12 h 5 min" for listening and library totals. */
+	function hours(ms: number) {
+		const min = Math.round(ms / 60_000);
+		if (min === 0) return ms > 0 ? 'under 1 min' : '0 min';
+		if (min < 60) return `${min} min`;
+		return `${Math.floor(min / 60)} h ${min % 60} min`;
+	}
 
 	/** "2 min ago" style, for worker heartbeats. */
 	function ago(ms: number | null) {
@@ -49,6 +86,45 @@
 {#if form && 'message' in form && form.message}<p class="error" role="alert">{form.message}</p>{/if}
 
 <section class="card block">
+	<h2>Usage</h2>
+	<dl class="usage">
+		<div>
+			<dt>Storage</dt>
+			<dd>{formatBytes(data.usage.storedBytes)}{#if data.storageBudgetBytes}{' '}<span class="muted">of {formatBytes(data.storageBudgetBytes)}</span>{/if}</dd>
+		</div>
+		<div>
+			<dt>Tracks</dt>
+			<dd>{data.usage.trackCount}{' '}<span class="muted">· {hours(data.usage.audioMs)}</span></dd>
+		</div>
+		<div>
+			<dt>Plays in {monthName}</dt>
+			<dd>{data.usage.playsThisMonth}{' '}<span class="muted">· {hours(data.usage.listenedMsThisMonth)}</span></dd>
+		</div>
+		<div>
+			<dt>Uploads in {monthName}</dt>
+			<dd>{data.usage.uploadsThisMonth}</dd>
+		</div>
+	</dl>
+	{#if budget !== null}
+		<div
+			class="meter"
+			class:warn={budget >= 80}
+			role="meter"
+			aria-label="Storage used"
+			aria-valuemin={0}
+			aria-valuemax={100}
+			aria-valuenow={budget}
+		>
+			<span style:width="{budget}%"></span>
+		</div>
+		<p class="muted small">
+			{budget}% of the storage budget.{#if budget >= 80} Lower member quotas or remove tracks before you reach it.{/if}
+		</p>
+	{/if}
+	<p class="muted small">Months are counted in UTC, as storage providers bill. Your provider's dashboard has the exact billed figures.</p>
+</section>
+
+<section class="card block">
 	<h2>Invite someone</h2>
 	<p class="muted">{data.seats} of {data.maxMembers} seats free. Links are single-use and expire after 48 hours.</p>
 	<form method="POST" action="?/invite" use:enhance class="row">
@@ -67,6 +143,7 @@
 			<p>Send this link to your friend. It is shown only once.</p>
 			<code>{form.inviteUrl}</code>
 			<button class="btn small" type="button" onclick={() => copy(form.inviteUrl!)}>{copied ? 'Copied' : 'Copy link'}</button>
+			{#if copyFailed}<p class="muted small" role="status">Couldn't copy automatically. Select the link above and copy it.</p>{/if}
 		</div>
 	{/if}
 
@@ -184,6 +261,7 @@
 				<p><strong>Token for {form.workerName}.</strong> Copy it now: it is not shown again.</p>
 				<code>{form.workerToken}</code>
 				<button class="btn small" type="button" onclick={() => copy(form.workerToken!)}>{copied ? 'Copied' : 'Copy token'}</button>
+				{#if copyFailed}<p class="muted small" role="status">Couldn't copy automatically. Select the token above and copy it.</p>{/if}
 				<p class="muted">Start the worker with:</p>
 				<pre>VAULTEAR_URL={page.url.origin} VAULTEAR_WORKER_TOKEN=&lt;token&gt; node worker/vaultear-worker.mjs</pre>
 			</div>
@@ -360,6 +438,47 @@
 
 	.dot.on {
 		background: var(--accent);
+	}
+
+	.usage {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+		gap: 0.75rem;
+		margin: 0 0 1rem;
+	}
+
+	.usage dt {
+		font-size: 0.8rem;
+		color: var(--text-dim);
+	}
+
+	.usage dd {
+		margin: 0.2rem 0 0;
+		font-size: 1.15rem;
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.usage dd .muted {
+		font-size: 0.85rem;
+		font-weight: 400;
+	}
+
+	.meter {
+		height: 0.5rem;
+		border-radius: 999px;
+		background: var(--line);
+		overflow: hidden;
+	}
+
+	.meter span {
+		display: block;
+		height: 100%;
+		background: var(--accent);
+	}
+
+	.meter.warn span {
+		background: var(--warn);
 	}
 
 	.token {

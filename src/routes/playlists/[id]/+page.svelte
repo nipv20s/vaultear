@@ -19,6 +19,8 @@
 	let message = $state('');
 
 	const notDownloaded = $derived(data.tracks.filter((t) => !downloads.has(t.id)));
+	/** True while any of this playlist's tracks is downloading, so the batch can't start twice. */
+	const downloading = $derived(data.tracks.some((t) => t.id in downloads.progress));
 
 	async function send(method: string, url: string, body?: unknown) {
 		busy = true;
@@ -76,7 +78,7 @@
 
 	function playAll(shuffle = false) {
 		if (!data.tracks.length) return;
-		player.shuffle = shuffle;
+		player.setShuffle(shuffle);
 		player.play(data.tracks, shuffle ? Math.floor(Math.random() * data.tracks.length) : 0);
 	}
 </script>
@@ -99,7 +101,9 @@
 	<button class="btn primary" disabled={!data.tracks.length} onclick={() => playAll()}><Icon name="play" size={20} />Play all</button>
 	<button class="btn" disabled={!data.tracks.length} onclick={() => playAll(true)}><Icon name="shuffle" size={20} />Shuffle</button>
 	{#if downloads.supported && notDownloaded.length}
-		<button class="btn" onclick={() => downloads.downloadAll(notDownloaded)}><Icon name="download" size={20} />Download {notDownloaded.length}</button>
+		<button class="btn" disabled={downloading} onclick={() => downloads.downloadAll(notDownloaded)}>
+			<Icon name="download" size={20} />{downloading ? 'Downloading…' : `Download ${notDownloaded.length}`}
+		</button>
 	{/if}
 </div>
 {#if !p.system}

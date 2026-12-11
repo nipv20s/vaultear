@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { downloads } from '#lib/offline.svelte.ts';
+	import { player } from '#lib/player.svelte.ts';
 	import { clearQueuedPlays, flushPlays } from '#lib/playsync.ts';
 	import Icon from './Icon.svelte';
 
@@ -13,6 +14,7 @@
 	action="/logout"
 	class="signout"
 	use:enhance={async () => {
+		player.reset();
 		await flushPlays();
 		clearQueuedPlays();
 		await downloads.clearAll();

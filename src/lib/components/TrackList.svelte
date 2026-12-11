@@ -42,15 +42,19 @@
 	{#each tracks as t, i (t.id)}
 		{@const playing = player.current?.id === t.id}
 		<li class:playing>
-			<button class="row" onclick={() => player.play(tracks, i)} aria-label="Play {t.title}">
+			<button
+				class="row"
+				onclick={() => (playing ? player.toggle() : player.play(tracks, i))}
+				aria-label="{playing && player.playing ? 'Pause' : 'Play'} {t.title}"
+			>
 				<span class="num">
 					{#if playing && player.playing}<Icon name="pause" size={18} />{:else}{counts ? i + 1 : ''}{#if !counts}<Icon name="play" size={18} />{/if}{/if}
 				</span>
 				<span class="text">
 					<span class="title">{t.title}</span>
 					<span class="sub muted">
-						{t.artist ?? 'Unknown artist'}{#if t.album}<span class="dot"> · </span>{t.album}{/if}
-						{#if showOwner && !t.isMine}<span class="dot"> · </span>from {t.ownerName}{/if}
+						{t.artist ?? 'Unknown artist'}{#if t.album}<span class="dot">{' · '}</span>{t.album}{/if}
+						{#if showOwner && !t.isMine}<span class="dot">{' · '}</span>from {t.ownerName}{/if}
 					</span>
 				</span>
 				<span class="meta muted">
@@ -60,9 +64,11 @@
 			<div class="actions">
 				{#if downloads.supported}
 					{@const pct = downloads.progress[t.id]}
+					{@const failed = downloads.errors[t.id]}
 					<button
 						class="icon-btn"
 						class:on={downloads.has(t.id)}
+						class:failed={!!failed && !downloads.has(t.id)}
 						disabled={pct !== undefined}
 						onclick={() => toggleDownload(t)}
 						title={downloads.errors[t.id] ?? (downloads.has(t.id) ? 'Downloaded' : 'Download for offline')}
@@ -73,7 +79,11 @@
 							<Icon
 								name={downloads.has(t.id) ? 'downloaded' : 'download'}
 								size={20}
-								label={downloads.has(t.id) ? `Remove download of ${t.title}` : `Download ${t.title}`}
+								label={downloads.has(t.id)
+									? `Remove download of ${t.title}`
+									: failed
+										? `Download of ${t.title} failed (${failed}). Try again`
+										: `Download ${t.title}`}
 							/>
 						{/if}
 					</button>
@@ -188,5 +198,10 @@
 
 	.icon-btn.on {
 		color: var(--accent);
+	}
+
+	/* A failed download shows in red on the button itself: phones never show the tooltip. */
+	.icon-btn.failed {
+		color: var(--danger);
 	}
 </style>

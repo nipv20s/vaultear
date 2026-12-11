@@ -84,6 +84,7 @@
 	}
 
 	async function act(j: JobView, action: 'cancel' | 'retry') {
+		message = '';
 		try {
 			await api(`/api/imports/${j.id}`, 'POST', { action });
 		} catch (err) {
@@ -93,7 +94,12 @@
 	}
 
 	async function clearFinished() {
-		await api('/api/imports', 'DELETE').catch(() => {});
+		message = '';
+		try {
+			await api('/api/imports', 'DELETE');
+		} catch (err) {
+			message = (err as Error).message;
+		}
 		await refresh();
 	}
 

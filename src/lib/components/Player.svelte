@@ -3,6 +3,7 @@
 	import { untrack } from 'svelte';
 	import { downloads } from '#lib/offline.svelte.ts';
 	import { player } from '#lib/player.svelte.ts';
+	import { RESTART_THRESHOLD_S } from '#lib/queue.ts';
 	import { reportPlay } from '#lib/playsync.ts';
 	import Icon from './Icon.svelte';
 
@@ -59,9 +60,12 @@
 
 	// Keep the element in step with play/pause from anywhere in the UI.
 	$effect(() => {
+		// Read the state before any early return: an effect only re-runs for what it read, and
+		// audio.src is not reactive, so returning first left this effect deaf to the pause button.
+		const playing = player.playing;
 		if (!audio || !audio.src) return;
-		if (player.playing && audio.paused) audio.play().catch(() => (player.playing = false));
-		if (!player.playing && !audio.paused) audio.pause();
+		if (playing && audio.paused) audio.play().catch(() => (player.playing = false));
+		if (!playing && !audio.paused) audio.pause();
 	});
 
 	// Lock screen, headphones and car controls.
@@ -75,7 +79,7 @@
 		navigator.mediaSession.setActionHandler('play', () => (player.playing = true));
 		navigator.mediaSession.setActionHandler('pause', () => (player.playing = false));
 		navigator.mediaSession.setActionHandler('nexttrack', () => player.next());
-		navigator.mediaSession.setActionHandler('previoustrack', () => player.previous());
+		navigator.mediaSession.setActionHandler('previoustrack', previous);
 		navigator.mediaSession.setActionHandler('seekto', (d) => {
 			if (audio && d.seekTime != null) audio.currentTime = d.seekTime;
 		});
@@ -102,9 +106,19 @@
 		}
 	}
 
+	/** Like most players: restart the current track once it's a few seconds in, else go back. */
+	function previous() {
+		if (audio && audio.currentTime > RESTART_THRESHOLD_S) {
+			audio.currentTime = 0;
+			currentTime = 0;
+			return;
+		}
+		player.previous();
+	}
+
 	function onEnded() {
 		// The playback effect's cleanup sends the final report when next() starts a new playback.
-		if (player.repeat === 'off' && player.index === player.queue.length - 1 && !player.shuffle) {
+		if (player.repeat === 'off' && player.atEnd) {
 			flushFor(player.playId, track?.id ?? '')();
 		}
 		player.next(true);
@@ -152,9 +166,9 @@
 				class="icon-btn opt"
 				class:on={player.shuffle}
 				aria-pressed={player.shuffle}
-				onclick={() => (player.shuffle = !player.shuffle)}><Icon name="shuffle" size={20} label="Shuffle" /></button
+				onclick={() => player.setShuffle(!player.shuffle)}><Icon name="shuffle" size={20} label="Shuffle" /></button
 			>
-			<button class="icon-btn" onclick={() => player.previous()}><Icon name="prev" label="Previous" /></button>
+			<button class="icon-btn" onclick={previous}><Icon name="prev" label="Previous" /></button>
 			<button class="icon-btn play" onclick={() => player.toggle()}>
 				<Icon name={player.playing ? 'pause' : 'play'} size={28} label={player.playing ? 'Pause' : 'Play'} />
 			</button>
@@ -239,10 +253,10 @@
 		background: var(--text);
 	}
 
+	/* Shuffle and repeat show on every screen size: phones are the main way VaultEar is used. */
 	.opt {
 		color: var(--text-dim);
 		position: relative;
-		display: none;
 	}
 
 	.opt.on {
@@ -282,10 +296,6 @@
 			bottom: 0;
 			left: 220px;
 			padding: 0.6rem 1.5rem;
-		}
-
-		.opt {
-			display: inline-grid;
 		}
 	}
 </style>
