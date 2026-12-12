@@ -33,7 +33,10 @@
 	let dialog: HTMLDialogElement;
 	let busy = $state(false);
 	let message = $state('');
-	let lists = $state<{ id: string; name: string }[] | null>(null);
+	type ListRef = { id: string; name: string; shared: boolean };
+	let lists = $state<ListRef[] | null>(null);
+	/** The shared playlist this private track was just added to: ask about sharing the track too. */
+	let askFor = $state<ListRef | null>(null);
 	let newName = $state('');
 	let added = $state('');
 
@@ -80,13 +83,16 @@
 			lists = [];
 			return;
 		}
-		const all: { id: string; name: string; kind: string }[] = await res.json();
+		const all: (ListRef & { kind: string })[] = await res.json();
 		lists = all.filter((p) => p.kind === 'manual');
 	}
 
-	async function addTo(p: { id: string; name: string }) {
+	async function addTo(p: ListRef) {
+		askFor = null;
 		const r = await send(`/api/playlists/${p.id}/tracks`, 'POST', { add: [track.id] });
-		if (r) added = r.added ? `Added to ${p.name}` : `Already in ${p.name}`;
+		if (!r) return;
+		added = r.added ? `Added to ${p.name}` : `Already in ${p.name}`;
+		if (p.shared && track.isMine && !track.shared) askFor = p;
 	}
 
 	async function createWith(e: SubmitEvent) {
@@ -95,9 +101,10 @@
 		if (!name) return;
 		const r = await send('/api/playlists', 'POST', { kind: 'manual', name, trackIds: [track.id] });
 		if (r) {
+			askFor = null;
 			added = `Added to ${name}`;
 			newName = '';
-			lists = [...(lists ?? []), { id: String(r.id), name }];
+			lists = [...(lists ?? []), { id: String(r.id), name, shared: false }];
 		}
 	}
 
@@ -180,6 +187,15 @@
 		</ul>
 	{:else if view === 'add'}
 		{#if added}<p class="ok" role="status">{added}</p>{/if}
+		{#if askFor}
+			<div class="ask" role="group" aria-labelledby="ask-share">
+				<p id="ask-share">This track is private, so friends won't see it in {askFor.name}. Share it with the group too?</p>
+				<div class="row">
+					<button class="btn small" onclick={() => (askFor = null)}>Keep private</button>
+					<button class="btn small primary" disabled={busy} onclick={toggleShare}>Share it too</button>
+				</div>
+			</div>
+		{/if}
 		{#if lists === null}
 			<p class="muted">Loading playlists…</p>
 		{:else}
@@ -300,6 +316,17 @@
 	.ok {
 		color: var(--accent);
 		margin: 0 0 0.5rem;
+	}
+
+	.ask {
+		margin-bottom: 0.75rem;
+		padding: 0.75rem;
+		border-radius: 10px;
+		background: var(--bg);
+	}
+
+	.ask p {
+		margin: 0 0 0.6rem;
 	}
 
 	.new {

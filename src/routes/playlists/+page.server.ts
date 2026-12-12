@@ -2,18 +2,19 @@ import { applySmart, describeRules } from '#lib/smart.ts';
 import { countPending, enrichEnabled, enrichServices } from '#lib/server/enrich/index.ts';
 import { requireUser } from '#lib/server/guards.ts';
 import { loadLibrary } from '#lib/server/library.ts';
-import { listPlaylists, parseRules, playlistCounts, suggestionsFor, SYSTEM_PLAYLISTS } from '#lib/server/playlists.ts';
+import { listPlaylists, listSharedPlaylists, parseRules, playlistCounts, resolveShared, suggestionsFor, SYSTEM_PLAYLISTS } from '#lib/server/playlists.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
 	const user = requireUser(event);
 	const library = await loadLibrary(user.id);
-	const [lists, suggestions, pending] = await Promise.all([
+	const [lists, sharedLists, suggestions, pending] = await Promise.all([
 		listPlaylists(user.id),
+		listSharedPlaylists(user.id),
 		suggestionsFor(user.id, library),
 		enrichEnabled() ? countPending(user.id) : Promise.resolve(0)
 	]);
-	const counts = await playlistCounts(lists, library);
+	const [counts, sharedTracks] = await Promise.all([playlistCounts(lists, library), resolveShared(sharedLists, library)]);
 	const titleOf = new Map(library.map((t) => [t.id, t.title]));
 
 	return {
@@ -28,10 +29,18 @@ export const load: PageServerLoad = async (event) => {
 				id: p.id,
 				name: p.name,
 				kind: p.kind,
+				shared: p.shared,
 				count: counts[p.id] ?? 0,
 				summary: rules ? describeRules(rules) : null
 			};
 		}),
+		sharedWithMe: sharedLists.map((p) => ({
+			id: p.id,
+			name: p.name,
+			kind: p.kind,
+			ownerName: p.ownerName,
+			count: sharedTracks.get(p.id)?.length ?? 0
+		})),
 		suggestions: suggestions.map((s) => ({
 			key: s.key,
 			name: s.name,

@@ -1,11 +1,11 @@
-import { and, asc, count, eq, inArray, isNotNull, max } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, isNotNull, max, ne } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { propose, type Suggestion } from '#lib/proposer.ts';
 import { applySmart, smartSchema, type SmartRules } from '#lib/smart.ts';
 import { uuidv7 } from './crypto';
 import { db } from './db';
-import { playlistTracks, playlists, suggestionDismissals, type Playlist } from './db/schema';
-import { loadPlayHistory, type LibTrack } from './library';
+import { playlistTracks, playlists, suggestionDismissals, users, type Playlist } from './db/schema';
+import { loadLibrary, loadPlayHistory, type LibTrack } from './library';
 
 type Batch = [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]];
 
@@ -47,6 +47,55 @@ export async function findPlaylist(id: string, userId: string): Promise<Playlist
 			.where(and(eq(playlists.id, id), eq(playlists.ownerId, userId)))
 			.get()) ?? null
 	);
+}
+
+export type SharedPlaylist = Playlist & { ownerName: string };
+
+const sharedByOthers = (userId: string) => and(eq(playlists.shared, true), ne(playlists.ownerId, userId));
+
+/** Playlists other members share with the group. */
+export async function listSharedPlaylists(userId: string): Promise<SharedPlaylist[]> {
+	const rows = await db
+		.select({ playlist: playlists, ownerName: users.displayName })
+		.from(playlists)
+		.innerJoin(users, eq(users.id, playlists.ownerId))
+		.where(sharedByOthers(userId))
+		.orderBy(asc(playlists.name))
+		.limit(500);
+	return rows.map((r) => ({ ...r.playlist, ownerName: r.ownerName }));
+}
+
+/** A playlist someone else shares, or null. Grants reading only: changes go through findPlaylist. */
+export async function findSharedPlaylist(id: string, userId: string): Promise<SharedPlaylist | null> {
+	const r = await db
+		.select({ playlist: playlists, ownerName: users.displayName })
+		.from(playlists)
+		.innerJoin(users, eq(users.id, playlists.ownerId))
+		.where(and(eq(playlists.id, id), sharedByOthers(userId)))
+		.get();
+	return r ? { ...r.playlist, ownerName: r.ownerName } : null;
+}
+
+/**
+ * What a member sees in playlists others share: only tracks that are themselves shared, taken
+ * from the viewer's own library, so neither private tracks nor the owner's listening stats leak.
+ * Smart rules run on the owner's library, because they describe the owner's listening.
+ */
+export async function resolveShared(list: Playlist[], viewerLibrary: LibTrack[]): Promise<Map<string, LibTrack[]>> {
+	const shared = new Map(viewerLibrary.filter((t) => t.shared).map((t) => [t.id, t]));
+	const out = await manualTracks(
+		list.filter((p) => p.kind === 'manual').map((p) => p.id),
+		shared
+	);
+	const smart = list.filter((p) => p.kind === 'smart');
+	const owners = [...new Set(smart.map((p) => p.ownerId))];
+	const libraries = new Map(await Promise.all(owners.map(async (id) => [id, await loadLibrary(id)] as const)));
+	for (const p of smart) {
+		const rules = parseRules(p.rules);
+		const picked = rules ? applySmart(rules, libraries.get(p.ownerId) ?? []) : [];
+		out.set(p.id, picked.flatMap((t) => shared.get(t.id) ?? []));
+	}
+	return out;
 }
 
 /** Manual entries in order, limited to tracks the user can still see (a shared track may have been unshared). */

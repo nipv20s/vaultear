@@ -72,6 +72,7 @@ Upload your own tracks from a phone or a computer, then stream them anywhere, **
 - **Stream, seek and keep playing.** A queue, shuffle, repeat and lock-screen controls.
 - **Offline.** Download tracks to the device; they play and seek without a connection, and plays sync when you're back online.
 - **Smart playlists, no AI.** Rules on genre, artist, year, BPM, length and plays, plus suggestions based on what you play together. Some guesses will miss, and each can be dismissed.
+- **Shared playlists.** Share a playlist with the group: friends can play it, download it or save their own copy. VaultEar asks before sharing any private track in it.
 - **Most played.** Play counts, all time, last 30 days or this year. A play counts after 30 seconds, or half the track if that's sooner.
 - **Invite-only.** One owner and up to 6 invited people, with roles, storage quotas, lock mode, an audit log and a usage panel.
 - **Fills in the gaps.** Optional MusicBrainz and Last.fm lookups for missing album, year and genre.

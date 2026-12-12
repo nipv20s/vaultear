@@ -145,13 +145,32 @@
 					<span class="art" class:smart={p.kind === 'smart'}><Icon name={p.kind === 'smart' ? 'auto' : 'playlist'} size={28} /></span>
 					<span class="text">
 						<strong>{p.name}</strong>
-						<span class="muted">{plural(p.count, 'track')}{p.summary ? ` · ${p.summary}` : ''}</span>
+						<span class="muted">{p.shared ? 'Shared · ' : ''}{plural(p.count, 'track')}{p.summary ? ` · ${p.summary}` : ''}</span>
 					</span>
 				</a>
 			</li>
 		{/each}
 	</ul>
 </section>
+
+{#if data.sharedWithMe.length}
+	<section aria-labelledby="shared">
+		<h2 id="shared">Shared with you</h2>
+		<ul class="grid">
+			{#each data.sharedWithMe as p (p.id)}
+				<li>
+					<a class="tile" href="/playlists/{p.id}">
+						<span class="art" class:smart={p.kind === 'smart'}><Icon name={p.kind === 'smart' ? 'auto' : 'playlist'} size={28} /></span>
+						<span class="text">
+							<strong>{p.name}</strong>
+							<span class="muted">from {p.ownerName} · {plural(p.count, 'track')}</span>
+						</span>
+					</a>
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/if}
 
 <section aria-labelledby="sugg">
 	<h2 id="sugg">Suggested for you</h2>

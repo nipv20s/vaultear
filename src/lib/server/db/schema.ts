@@ -130,6 +130,8 @@ export const playlists = sqliteTable(
 		rules: text('rules'),
 		/** The suggestion this playlist was accepted from, e.g. "genre:jazz". */
 		sourceKey: text('source_key'),
+		/** Visible to every member, read-only. Private tracks in it stay hidden from them. */
+		shared: integer('shared', { mode: 'boolean' }).notNull().default(false),
 		createdAt: createdAt(),
 		updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull().default(now)
 	},

@@ -1,0 +1,1 @@
+ALTER TABLE `playlists` ADD `shared` integer DEFAULT false NOT NULL;

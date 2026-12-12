@@ -2,7 +2,7 @@
 
 VaultEar is designed around the OWASP Top 10.
 
-- **Access control:** every query is scoped to the signed-in user, and tracks are private unless shared. IDs are random UUIDv7s, and role checks run on the server.
+- **Access control:** every query is scoped to the signed-in user, and tracks are private unless shared. A shared playlist is read-only for other members and leaves out any track in it that is still private. IDs are random UUIDv7s, and role checks run on the server.
 - **Authentication:** Argon2id password hashes. Session and invite tokens are random 256-bit values, stored only as SHA-256 hashes. Cookies are HttpOnly, Secure and SameSite=Lax. Logins are rate-limited per IP and per email, and unknown emails take the same time to reject as known ones.
 - **Injection and XSS:** parameterized queries, Zod validation on every input, Svelte's escaping, and a strict, nonce-based Content Security Policy.
 - **CSRF:** origin checks on every form and every state-changing API call.

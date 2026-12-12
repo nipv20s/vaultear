@@ -15,7 +15,7 @@ const createSchema = z.discriminatedUnion('kind', [
 export const GET: RequestHandler = async (event) => {
 	const user = requireUser(event);
 	const list = await listPlaylists(user.id);
-	return json(list.map((p) => ({ id: p.id, name: p.name, kind: p.kind })));
+	return json(list.map((p) => ({ id: p.id, name: p.name, kind: p.kind, shared: p.shared })));
 };
 
 export const POST: RequestHandler = async (event) => {
