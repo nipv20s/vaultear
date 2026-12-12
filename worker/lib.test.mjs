@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkAppUrl, metaFromInfo, mimeForFile, parseProgress, redact, YT_SOURCE } from './lib.mjs';
+import { checkAppUrl, metaFromInfo, mimeForFile, parseProgress, playlistFromInfo, redact, YT_LIST_SOURCE, YT_SOURCE } from './lib.mjs';
 
 test('metaFromInfo: YouTube Music fields win', () => {
 	const m = metaFromInfo({ track: 'Song', artist: 'Band', album: 'LP', release_year: 1999, duration: 201.4, title: 'Band - Song (Official Video)' });
@@ -36,4 +36,35 @@ test('helpers: mime, progress, redaction, URL checks', () => {
 	assert.ok(checkAppUrl('http://192.168.1.5:3000').error);
 	assert.equal(checkAppUrl('http://192.168.1.5:3000', true).url, 'http://192.168.1.5:3000');
 	assert.equal(checkAppUrl('http://localhost:3000').url, 'http://localhost:3000');
+});
+
+test('playlistFromInfo: keeps playable songs in order and counts the rest', () => {
+	const p = playlistFromInfo(
+		{
+			title: 'Mix tape',
+			playlist_count: 8,
+			entries: [
+				{ id: 'aaaaaaaaaaa', title: 'Band - One (Official Video)', channel: 'BandVEVO', duration: 100 },
+				{ id: 'bbbbbbbbbbb', title: '[Private video]' },
+				{ id: 'ccccccccccc', title: '[Deleted video]' },
+				{ id: 'ddddddddddd', title: 'Soon', live_status: 'is_upcoming' },
+				{ id: 'aaaaaaaaaaa', title: 'One again' },
+				{ id: '--exec=calc', title: 'fits the id alphabet? no' },
+				{ id: 'eeeeeeeeeee', title: 'Two', uploader: 'Duo - Topic', duration: null },
+				{ id: 'fffffffffff', title: 'Three' }
+			]
+		},
+		2
+	);
+	assert.deepEqual(p, {
+		title: 'Mix tape',
+		entries: [
+			{ id: 'aaaaaaaaaaa', title: 'One', artist: 'Band', durationMs: 100000 },
+			{ id: 'eeeeeeeeeee', title: 'Two', artist: 'Duo', durationMs: null }
+		],
+		omitted: 6
+	});
+	assert.deepEqual(playlistFromInfo({}, 100), { title: null, entries: [], omitted: 0 });
+	assert.ok(YT_LIST_SOURCE.test('https://www.youtube.com/playlist?list=PL6B3937A5D230E335'));
+	assert.ok(!YT_LIST_SOURCE.test('https://www.youtube.com/playlist?list=PL6B3937A5D230E335&x=1'));
 });

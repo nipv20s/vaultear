@@ -9,10 +9,10 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
-import { checkAppUrl, mimeForFile, redact } from './lib.mjs';
-import { hasFfmpeg, probe, runYtdlp } from './ytdlp.mjs';
+import { checkAppUrl, mimeForFile, redact, YT_LIST_SOURCE } from './lib.mjs';
+import { hasFfmpeg, listPlaylist, probe, runYtdlp } from './ytdlp.mjs';
 
-const VERSION = 'vaultear-worker/1.0';
+const VERSION = 'vaultear-worker/1.1';
 const env = process.env;
 
 const app = checkAppUrl(env.VAULTEAR_URL ?? '', env.ALLOW_INSECURE_HTTP === '1');
@@ -89,6 +89,20 @@ async function runJob(job, limits) {
 
 	try {
 		if (job.plugin !== 'ytdlp') throw new Error(`This worker cannot run "${job.plugin}"`);
+		if (YT_LIST_SOURCE.test(job.source)) {
+			await report('Reading the playlist', true);
+			const list = await listPlaylist({
+				source: job.source,
+				dir,
+				bin: ytdlpBin,
+				cookies: env.YTDLP_COOKIES || null,
+				extraArgs,
+				signal: cancel.signal
+			});
+			await call(`/api/worker/jobs/${job.id}/playlist`, list);
+			log(`job ${job.id}: found ${list.entries.length} songs, waiting for a choice in VaultEar`);
+			return;
+		}
 		await report('Downloading', true);
 		const { file, meta } = await runYtdlp({
 			source: job.source,
@@ -157,7 +171,7 @@ if (!plugins.length) log('waiting anyway, so the app shows this worker as online
 let backoff = pollMs;
 while (!stopping) {
 	try {
-		const { job, limits } = await call('/api/worker/claim', { plugins, version: [VERSION, ytdlpVersion && `yt-dlp ${ytdlpVersion}`].filter(Boolean).join(', ').slice(0, 100) });
+		const { job, limits } = await call('/api/worker/claim', { plugins, lists: true, version: [VERSION, ytdlpVersion && `yt-dlp ${ytdlpVersion}`].filter(Boolean).join(', ').slice(0, 100) });
 		backoff = pollMs;
 		if (job) {
 			log(`job ${job.id}: ${job.plugin} ${job.source}`);

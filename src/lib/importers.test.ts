@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { parseArchiveSource, parseImportUrl } from './importers';
+import { isPlaylistSource, parseArchiveSource, parseImportUrl } from './importers';
 
 const ok = (url: string) => {
 	const r = parseImportUrl(url);
@@ -25,6 +25,22 @@ test('plugins: YouTube links of every shape become one canonical URL', () => {
 	}
 });
 
+test('plugins: YouTube playlists and albums, but not mixes or private lists', () => {
+	const want = 'https://www.youtube.com/playlist?list=PL6B3937A5D230E335';
+	expect(ok('https://music.youtube.com/playlist?list=PL6B3937A5D230E335&si=x')).toMatchObject({ plugin: 'ytdlp', source: want });
+	expect(isPlaylistSource(want)).toBe(true);
+	expect(isPlaylistSource('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe(false);
+	// A video opened from a playlist stays a single video, with the playlist on offer.
+	expect(ok('https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL6B3937A5D230E335')).toMatchObject({
+		source: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+		playlistUrl: want
+	});
+	expect(ok('https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ').playlistUrl).toBeUndefined();
+	err('https://www.youtube.com/playlist?list=RDCLAK5uy_abcdefghij');
+	err('https://www.youtube.com/playlist?list=WL');
+	err('https://www.youtube.com/playlist?list=LM');
+});
+
 test('plugins: hostile or foreign links are refused', () => {
 	err('https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ'); // look-alike host
 	err('https://evil.example/?u=https://youtube.com/watch?v=dQw4w9WgXcQ');
@@ -32,7 +48,9 @@ test('plugins: hostile or foreign links are refused', () => {
 	err('https://www.youtube.com:8443/watch?v=dQw4w9WgXcQ'); // port
 	err('https://www.youtube.com/watch?v=--exec=calc'); // argument injection
 	err('https://www.youtube.com/watch?v=dQw4w9WgXcQ;rm'); // not 11 safe chars
-	err('https://www.youtube.com/playlist?list=PL123'); // playlists not yet
+	err('https://www.youtube.com/playlist?list=PL123'); // too short to be a playlist id
+	err('https://www.youtube.com/playlist?list=--exec=calc-and-more'); // argument injection
+	err('https://evil.example/playlist?list=PL6B3937A5D230E335');
 	err('file:///etc/passwd');
 	err('javascript:alert(1)');
 	err('http://169.254.169.254/latest/meta-data');

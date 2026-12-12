@@ -3,6 +3,9 @@
 /** The only shape of YouTube source the app ever hands out. Checked again here, in case. */
 export const YT_SOURCE = /^https:\/\/www\.youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})$/;
 
+/** The only shape of YouTube playlist the app ever hands out. */
+export const YT_LIST_SOURCE = /^https:\/\/www\.youtube\.com\/playlist\?list=(?!RD)[A-Za-z0-9_-]{12,64}$/;
+
 const MIME_BY_EXT = {
 	m4a: 'audio/mp4',
 	mp4: 'audio/mp4',
@@ -61,6 +64,27 @@ export function metaFromInfo(info) {
 		durationMs: Number.isFinite(duration) && duration > 0 ? Math.round(duration * 1000) : null,
 		fromTags: true
 	};
+}
+
+/**
+ * Turns yt-dlp's flat playlist JSON into the list the owner picks from. Private,
+ * deleted and not-yet-aired videos can't be imported, so they are only counted.
+ */
+export function playlistFromInfo(info, limit) {
+	const all = Array.isArray(info?.entries) ? info.entries.filter(Boolean) : [];
+	const entries = [];
+	const seen = new Set();
+	for (const e of all) {
+		if (!/^[A-Za-z0-9_-]{11}$/.test(e.id ?? '') || seen.has(e.id)) continue;
+		if (!e.title || /^\[(?:private|deleted) video\]$/i.test(e.title)) continue;
+		if (e.live_status === 'is_live' || e.live_status === 'is_upcoming') continue;
+		seen.add(e.id);
+		const m = metaFromInfo(e);
+		entries.push({ id: e.id, title: m.title, artist: m.artist, durationMs: m.durationMs });
+		if (entries.length >= limit) break;
+	}
+	const total = Number.isInteger(info?.playlist_count) ? info.playlist_count : all.length;
+	return { title: clip(info?.title, 300), entries, omitted: Math.max(0, total - entries.length) };
 }
 
 /** yt-dlp progress lines, as printed with our --progress-template. */

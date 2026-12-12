@@ -29,6 +29,13 @@
       "when": 1797049576007,
       "tag": "0003_shared_playlists",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797052086128,
+      "tag": "0004_playlist_imports",
+      "breakpoints": true
     }
   ]
 }

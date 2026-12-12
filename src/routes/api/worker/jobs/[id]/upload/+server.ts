@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import { readJson } from '#lib/server/guards.ts';
-import { updateJob, workerJob } from '#lib/server/imports.ts';
+import { settleTrack, updateJob, workerJob } from '#lib/server/imports.ts';
 import { approveUpload, uploadSchema } from '#lib/server/uploads.ts';
 import { jobOwner } from '#lib/server/worker-api.ts';
 import { requireWorker } from '#lib/server/workers.ts';
@@ -20,6 +20,7 @@ export const POST: RequestHandler = async (event) => {
 	const r = await approveUpload(owner, { ...body, meta: { ...body.meta, fromTags: true } });
 
 	if (r.duplicate) {
+		await settleTrack(job, r.trackId);
 		await updateJob(job.id, { status: 'done', trackId: r.trackId, progress: 'Already in your library', heartbeatAt: new Date() });
 		return json({ duplicate: true, trackId: r.trackId });
 	}

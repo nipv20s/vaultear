@@ -49,6 +49,7 @@ src/
     media.ts              file signature checks, play-count rule
     genres.ts             genre normalisation
     smart.ts              smart playlist rules
+    dupes.ts              spots songs that look like ones already in the library
     proposer.ts           rule-based playlist suggestions
     importers.ts          import plugins and link validation
     upload.ts             browser upload flow

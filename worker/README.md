@@ -49,6 +49,12 @@ On Windows the executable is `<venv>\Scripts\yt-dlp.exe`. To update yt-dlp later
 
 The worker shows as **Online** in Admin → Workers within a few seconds. Paste a link on VaultEar's **Import** page, and the worker picks it up at its next poll (every 15 seconds by default).
 
+### Playlists
+
+Paste a public or unlisted playlist link and the worker lists its songs, up to 100, without downloading them. Pick the ones you want on the **Import** page; each is then imported on its own and placed in a new VaultEar playlist in the original order. Videos you already imported are reused, and songs that look like ones you have start unticked. It is a one-time copy: later changes on YouTube are not followed.
+
+Playlists need worker 1.1 or later. After updating these files, restart the worker.
+
 ### With Docker
 
 ```sh
@@ -85,7 +91,7 @@ The reason appears next to the import on VaultEar's Import page.
 
 ## Security
 
-- The app only queues links it has parsed and rebuilt as `https://www.youtube.com/watch?v=<id>`. The worker checks this shape again before running anything.
+- The app only queues links it has parsed and rebuilt as `https://www.youtube.com/watch?v=<id>` or `https://www.youtube.com/playlist?list=<id>`. The worker checks this shape again before running anything.
 - yt-dlp runs with an argument list, never through a shell, and the URL comes after `--`, so it can't be read as an option.
 - Files are uploaded through the same presigned-URL flow as a browser upload. The server re-checks the size and the actual bytes, and deletes anything that isn't audio.
 - The token is never written to the log, and error messages sent to the app are cleaned of it.

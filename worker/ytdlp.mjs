@@ -2,9 +2,12 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { metaFromInfo, parseProgress, YT_SOURCE } from './lib.mjs';
+import { metaFromInfo, parseProgress, playlistFromInfo, YT_LIST_SOURCE, YT_SOURCE } from './lib.mjs';
 
 const TIMEOUT_MS = 30 * 60_000;
+const LIST_TIMEOUT_MS = 5 * 60_000;
+/** The app takes at most this many songs from one playlist. */
+const MAX_PLAYLIST = 100;
 
 /** Runs yt-dlp itself, or a .mjs stand-in through Node (used by the tests). */
 function command(bin, args) {
@@ -20,6 +23,67 @@ export function probe(bin) {
 export function hasFfmpeg() {
 	const r = spawnSync('ffmpeg', ['-version'], { stdio: 'ignore', timeout: 20_000, shell: false });
 	return r.status === 0;
+}
+
+/** Runs yt-dlp without a shell, feeding its output to `onLine`. Throws its own error message on failure. */
+async function exec(bin, args, { cwd, signal, timeoutMs, onLine }) {
+	const [cmd, finalArgs] = command(bin, args);
+	const child = spawn(cmd, finalArgs, { cwd, shell: false, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+	let timedOut = false;
+	const kill = () => child.kill('SIGTERM');
+	signal?.addEventListener('abort', kill, { once: true });
+	const timer = setTimeout(() => {
+		timedOut = true;
+		kill();
+	}, timeoutMs);
+
+	let stderr = '';
+	let buffered = '';
+	child.stdout.setEncoding('utf8');
+	child.stdout.on('data', (chunk) => {
+		buffered += chunk;
+		const lines = buffered.split(/\r?\n/);
+		buffered = lines.pop() ?? '';
+		lines.forEach(onLine);
+	});
+	child.stderr.setEncoding('utf8');
+	child.stderr.on('data', (chunk) => {
+		stderr = (stderr + chunk).slice(-4000);
+	});
+
+	const code = await new Promise((resolve, reject) => {
+		child.on('error', reject);
+		child.on('close', resolve);
+	}).finally(() => {
+		clearTimeout(timer);
+		signal?.removeEventListener('abort', kill);
+	});
+	if (buffered.trim()) onLine(buffered);
+	if (signal?.aborted) throw new Error('Cancelled');
+	if (timedOut) throw new Error('yt-dlp took too long');
+	if (code !== 0) {
+		const reason = stderr.split('\n').filter((l) => l.includes('ERROR')).pop() ?? stderr;
+		throw new Error(reason.replace(/^ERROR:\s*/, '').trim() || `yt-dlp exited with code ${code}`);
+	}
+}
+
+/** Reads a playlist's songs without downloading any of them. */
+export async function listPlaylist({ source, dir, bin, cookies, extraArgs, signal }) {
+	if (!YT_LIST_SOURCE.test(source)) throw new Error('Refusing an unexpected source URL');
+	const args = ['--flat-playlist', '--playlist-end', String(MAX_PLAYLIST), '--dump-single-json'];
+	if (cookies) args.push('--cookies', cookies);
+	args.push(...extraArgs, '--', source);
+	let json = '';
+	await exec(bin, args, {
+		cwd: dir,
+		signal,
+		timeoutMs: LIST_TIMEOUT_MS,
+		onLine: (line) => {
+			if (line.startsWith('{')) json = line;
+		}
+	});
+	if (!json) throw new Error('yt-dlp returned no playlist');
+	return playlistFromInfo(JSON.parse(json), MAX_PLAYLIST);
 }
 
 /**
@@ -53,44 +117,17 @@ export async function runYtdlp({ source, dir, maxBytes, bin, ffmpeg, cookies, ex
 	if (cookies) args.push('--cookies', cookies);
 	args.push(...extraArgs, '--', source);
 
-	const [cmd, finalArgs] = command(bin, args);
-	const child = spawn(cmd, finalArgs, { cwd: dir, shell: false, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-	const kill = () => child.kill('SIGTERM');
-	signal?.addEventListener('abort', kill, { once: true });
-	const timer = setTimeout(kill, TIMEOUT_MS);
-
 	let lastPath = null;
-	let stderr = '';
-	let buffered = '';
-	child.stdout.setEncoding('utf8');
-	child.stdout.on('data', (chunk) => {
-		buffered += chunk;
-		const lines = buffered.split(/\r?\n/);
-		buffered = lines.pop() ?? '';
-		for (const line of lines) {
+	await exec(bin, args, {
+		cwd: dir,
+		signal,
+		timeoutMs: TIMEOUT_MS,
+		onLine: (line) => {
 			const pct = parseProgress(line);
 			if (pct !== null) onProgress?.(pct);
 			else if (line.trim() && !line.startsWith('[')) lastPath = line.trim();
 		}
 	});
-	child.stderr.setEncoding('utf8');
-	child.stderr.on('data', (chunk) => {
-		stderr = (stderr + chunk).slice(-4000);
-	});
-
-	const code = await new Promise((resolve, reject) => {
-		child.on('error', reject);
-		child.on('close', resolve);
-	}).finally(() => {
-		clearTimeout(timer);
-		signal?.removeEventListener('abort', kill);
-	});
-	if (buffered.trim() && parseProgress(buffered) === null) lastPath = buffered.trim();
-	if (signal?.aborted) throw new Error('Cancelled');
-	if (code !== 0) {
-		const reason = stderr.split('\n').filter((l) => l.includes('ERROR')).pop() ?? stderr;
-		throw new Error(reason.replace(/^ERROR:\s*/, '').trim() || `yt-dlp exited with code ${code}`);
-	}
 
 	// Trust only files inside our own job directory.
 	const names = await readdir(dir);

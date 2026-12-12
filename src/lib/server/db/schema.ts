@@ -64,10 +64,13 @@ export const tracks = sqliteTable(
 		shared: integer('shared', { mode: 'boolean' }).notNull().default(false),
 		/** When the metadata fill-in last ran for this track; null = not yet. */
 		enrichedAt: integer('enriched_at', { mode: 'timestamp_ms' }),
+		/** Canonical link it was imported from, so the same video is never downloaded twice. */
+		sourceUrl: text('source_url'),
 		createdAt: createdAt()
 	},
 	(t) => [
 		uniqueIndex('tracks_owner_sha_idx').on(t.ownerId, t.sha256),
+		index('tracks_owner_source_idx').on(t.ownerId, t.sourceUrl),
 		index('tracks_shared_idx').on(t.shared, t.status)
 	]
 );
@@ -212,7 +215,8 @@ export const importJobs = sqliteTable(
 		plugin: text('plugin').notNull(),
 		/** Canonical source built by the app from a validated URL, never the raw input. */
 		source: text('source').notNull(),
-		status: text('status', { enum: ['queued', 'running', 'done', 'failed', 'cancelled'] })
+		/** "review": a playlist was read and waits for the owner to pick songs. */
+		status: text('status', { enum: ['queued', 'running', 'review', 'done', 'failed', 'cancelled'] })
 			.notNull()
 			.default('queued'),
 		workerId: text('worker_id').references(() => workers.id, { onDelete: 'set null' }),
@@ -224,6 +228,9 @@ export const importJobs = sqliteTable(
 		/** Plugin-private JSON state, e.g. the resolved file list of an archive item. */
 		payload: text('payload'),
 		trackId: text('track_id'),
+		/** The playlist this import feeds, and the place its track takes in it. */
+		playlistId: text('playlist_id').references(() => playlists.id, { onDelete: 'set null' }),
+		position: integer('position'),
 		error: text('error'),
 		heartbeatAt: integer('heartbeat_at', { mode: 'timestamp_ms' }),
 		createdAt: createdAt(),

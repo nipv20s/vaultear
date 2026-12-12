@@ -2,6 +2,8 @@
 	import { onMount, untrack } from 'svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { parseImportUrl } from '#lib/importers.ts';
+	import PlaylistPicker from '#lib/components/PlaylistPicker.svelte';
+	import { plural } from '#lib/media.ts';
 	import type { ImportJobView as JobView } from '#lib/types.ts';
 	import type { PageProps } from './$types';
 
@@ -22,6 +24,27 @@
 	});
 	const needsWorker = $derived(data.plugins.some((p) => p.runs === 'worker'));
 	const open = $derived(jobs.filter((j) => j.status === 'queued' || j.status === 'running'));
+	/** Songs of one imported playlist are shown as a single card; everything else on its own. */
+	type Group = { id: string; name: string; jobs: JobView[]; total: number; done: number };
+	const groups = $derived.by(() => {
+		const out = new Map<string, Group>();
+		for (const j of jobs) {
+			if (!j.playlistId) continue;
+			const g = out.get(j.playlistId) ?? { id: j.playlistId, name: j.playlistName ?? 'Playlist', jobs: [], total: 0, done: 0 };
+			// The job that read the playlist knows how many songs were already there.
+			if (j.isPlaylist) g.done += j.itemsDone;
+			else {
+				g.jobs.unshift(j);
+				if (j.status === 'done') g.done++;
+			}
+			out.set(g.id, g);
+		}
+		for (const g of out.values()) g.total = g.done + g.jobs.filter((j) => j.status !== 'done').length;
+		return [...out.values()];
+	});
+	const singles = $derived(jobs.filter((j) => !j.playlistId));
+	const count = (g: Group, ...s: JobView['status'][]) => g.jobs.filter((j) => s.includes(j.status)).length;
+
 	const finished = $derived(jobs.some((j) => j.status === 'done' || j.status === 'failed' || j.status === 'cancelled'));
 
 	async function api(path: string, method: string, body?: unknown) {
@@ -93,6 +116,16 @@
 		await refresh();
 	}
 
+	async function actGroup(g: Group, action: 'cancel' | 'retry') {
+		message = '';
+		try {
+			await api(`/api/imports/playlist/${g.id}`, 'POST', { action });
+		} catch (err) {
+			message = (err as Error).message;
+		}
+		await refresh();
+	}
+
 	async function clearFinished() {
 		message = '';
 		try {
@@ -114,6 +147,7 @@
 	const STATUS: Record<JobView['status'], string> = {
 		queued: 'Waiting',
 		running: 'Working',
+		review: 'Pick songs',
 		done: 'Done',
 		failed: 'Failed',
 		cancelled: 'Cancelled'
@@ -152,6 +186,10 @@
 				{detected.error}
 			{:else if detected}
 				{data.plugins.find((p) => p.id === detected.plugin)?.name}: {detected.label}
+				{#if detected.playlistUrl}
+					{@const list = detected.playlistUrl}
+					<button type="button" class="link" onclick={() => (url = list)}>Import the whole playlist instead</button>
+				{/if}
 			{:else}
 				Works with: {data.plugins.map((p) => p.name).join(', ')}
 			{/if}
@@ -171,14 +209,47 @@
 			{#if finished}<button class="btn small" onclick={clearFinished}>Clear finished</button>{/if}
 		</div>
 		<ul class="jobs">
-			{#each jobs as j (j.id)}
+			{#each groups as g (g.id)}
+				{@const waiting = count(g, 'queued', 'running')}
+				{@const failed = g.jobs.filter((j) => j.status === 'failed')}
+				{@const stopped = count(g, 'cancelled')}
+				{@const now = g.jobs.find((j) => j.status === 'running')}
+				<li class="card group">
+					<div class="text">
+						<span class="status" class:running={waiting > 0} class:done={!waiting}>{waiting ? 'Importing playlist' : 'Playlist'}</span>
+						<strong>{g.name}</strong>
+						<span class="muted" role="status">
+							{g.done} of {plural(g.total, 'song')} ready{#if failed.length}{` · ${failed.length} failed`}{/if}{#if stopped}{` · ${stopped} cancelled`}{/if}
+						</span>
+						<progress max={g.total} value={g.done} aria-label="Songs ready"></progress>
+						{#if now}<span class="muted">{now.title ?? now.source}{now.progress ? ` · ${now.progress}` : ''}</span>{/if}
+						{#if failed.length}
+							<details>
+								<summary>What failed</summary>
+								<ul class="failures">
+									{#each failed as j (j.id)}<li>{j.title ?? j.source}: <span class="error-text">{j.error}</span></li>{/each}
+								</ul>
+							</details>
+						{/if}
+					</div>
+					<div class="actions">
+						<a class="btn small" href="/playlists/{g.id}">Open</a>
+						{#if waiting}<button class="btn small" onclick={() => actGroup(g, 'cancel')}>Cancel</button>
+						{:else if failed.length || stopped}<button class="btn small" onclick={() => actGroup(g, 'retry')}>Retry</button>{/if}
+					</div>
+				</li>
+			{/each}
+			{#each singles as j (j.id)}
+				{#if j.status === 'review'}
+					<li class="card picker"><PlaylistPicker id={j.id} onchange={refresh} oncancel={() => act(j, 'cancel')} /></li>
+				{:else}
 				<li class="card">
 					<div class="text">
 						<span class="status {j.status}">{STATUS[j.status]}</span>
 						{#if j.title}<strong>{j.title}</strong>{/if}
 						<span class="source" class:main={!j.title}>{j.source.replace(/^archive:/, 'archive.org/')}</span>
 						<span class="muted">
-							{j.pluginName}{#if j.itemsTotal}{` · ${j.itemsDone} of ${j.itemsTotal} files`}{/if}{#if j.progress}{` · ${j.progress}`}{/if}
+							{j.pluginName}{#if j.itemsTotal && !j.isPlaylist}{` · ${j.itemsDone} of ${j.itemsTotal} files`}{/if}{#if j.progress}{` · ${j.progress}`}{/if}
 						</span>
 						{#if j.error}<span class="error-text">{j.error}</span>{/if}
 					</div>
@@ -192,6 +263,7 @@
 						{/if}
 					</div>
 				</li>
+				{/if}
 			{/each}
 		</ul>
 	</section>
@@ -239,6 +311,7 @@
 
 	.head {
 		display: flex;
+		margin-bottom: 0.6rem;
 		justify-content: space-between;
 		align-items: center;
 	}
@@ -304,5 +377,47 @@
 
 	.actions {
 		flex: none;
+		display: grid;
+		gap: 0.4rem;
+	}
+
+	.jobs .picker {
+		display: block;
+	}
+
+	.group .text {
+		flex: 1;
+	}
+
+	progress {
+		width: 100%;
+		height: 0.4rem;
+		accent-color: var(--accent);
+	}
+
+	details {
+		font-size: 0.85rem;
+	}
+
+	.failures {
+		margin: 0.3rem 0 0;
+		padding-left: 1.1rem;
+		overflow-wrap: anywhere;
+	}
+
+	.jobs .failures li {
+		display: list-item;
+	}
+
+	.link {
+		display: block;
+		padding: 0.3rem 0;
+		border: 0;
+		background: none;
+		color: var(--accent);
+		font: inherit;
+		font-weight: 600;
+		text-align: left;
+		cursor: pointer;
 	}
 </style>

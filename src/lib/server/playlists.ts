@@ -4,7 +4,7 @@ import { propose, type Suggestion } from '#lib/proposer.ts';
 import { applySmart, smartSchema, type SmartRules } from '#lib/smart.ts';
 import { uuidv7 } from './crypto';
 import { db } from './db';
-import { playlistTracks, playlists, suggestionDismissals, users, type Playlist } from './db/schema';
+import { importJobs, playlistTracks, playlists, suggestionDismissals, users, type Playlist } from './db/schema';
 import { loadLibrary, loadPlayHistory, type LibTrack } from './library';
 
 type Batch = [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]];
@@ -239,7 +239,12 @@ async function touch(playlistId: string) {
 }
 
 export async function deletePlaylist(id: string) {
-	await db.batch([db.delete(playlistTracks).where(eq(playlistTracks.playlistId, id)), db.delete(playlists).where(eq(playlists.id, id))]);
+	await db.batch([
+		db.delete(playlistTracks).where(eq(playlistTracks.playlistId, id)),
+		// Imports still filling it carry on into the library.
+		db.update(importJobs).set({ playlistId: null }).where(eq(importJobs.playlistId, id)),
+		db.delete(playlists).where(eq(playlists.id, id))
+	]);
 }
 
 /** Suggestions for one user, skipping ones they accepted or dismissed. */

@@ -32,7 +32,7 @@ The owner can turn on import plugins in **Admin → Import plugins**, after acce
 
 | Plugin | Runs | Notes |
 | --- | --- | --- |
-| YouTube (yt-dlp) | On a [companion worker](../worker/README.md) | Single videos from youtube.com, music.youtube.com and youtu.be. YouTube blocks most datacenter addresses, so run the worker at home. |
+| YouTube (yt-dlp) | On a [companion worker](../worker/README.md) | Single videos and playlists (up to 100 songs, picked before anything downloads) from youtube.com, music.youtube.com and youtu.be. YouTube blocks most datacenter addresses, so run the worker at home. |
 | Internet Archive | In the app (works on Vercel) | archive.org items or single files. One playable copy of each recording is chosen. |
 
 The worker is a single, dependency-free Node script. Its token, created in **Admin → Workers**, can only take import jobs and upload their results.

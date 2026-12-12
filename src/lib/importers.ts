@@ -31,11 +31,22 @@ export const isPluginId = (v: unknown): v is PluginId => typeof v === 'string' &
 export const IMPORT_DISCLAIMER =
 	'You are responsible for what you import. Only import content you have the right to download and keep, and follow each site\'s terms of service. VaultEar stores files for you; it does not grant any rights to them.';
 
-export type ParsedSource = { plugin: PluginId; source: string; label: string };
+export type ParsedSource = {
+	plugin: PluginId;
+	source: string;
+	label: string;
+	/** Set when a single video was opened from a playlist: the link to the whole playlist. */
+	playlistUrl?: string;
+};
 export type ParseResult = ParsedSource | { error: string };
 
 const YT_HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com']);
 const YT_ID = /^[A-Za-z0-9_-]{11}$/;
+/** Playlists and albums. Mixes (RD…) are endless and made up per viewer, so they are refused. */
+const YT_LIST_ID = /^(?!RD)[A-Za-z0-9_-]{12,64}$/;
+const YT_LIST_SOURCE = /^https:\/\/www\.youtube\.com\/playlist\?list=([A-Za-z0-9_-]{12,64})$/;
+/** Songs read from one playlist. More would strain storage and get the worker blocked. */
+export const MAX_PLAYLIST_IMPORT = 100;
 const ARCHIVE_HOSTS = new Set(['archive.org', 'www.archive.org']);
 const ARCHIVE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 /** A file inside an item: relative path segments, no traversal, no control characters. */
@@ -44,6 +55,9 @@ const ARCHIVE_FILE = /^(?!.*(?:^|\/)\.\.?(?:\/|$))[^\x00-\x1f\\?#]{1,300}$/;
 export function youtubeSource(id: string) {
 	return `https://www.youtube.com/watch?v=${id}`;
 }
+
+export const youtubeListSource = (id: string) => `https://www.youtube.com/playlist?list=${id}`;
+export const isPlaylistSource = (source: string) => YT_LIST_SOURCE.test(source);
 
 function youtubeId(u: URL): string | null {
 	if (u.hostname === 'youtu.be') return u.pathname.slice(1).split('/')[0];
@@ -70,10 +84,22 @@ export function parseImportUrl(input: string, enabled: readonly PluginId[] = PLU
 	if (host === 'youtu.be' || YT_HOSTS.has(host)) {
 		if (!enabled.includes('ytdlp')) return { error: 'The YouTube plugin is turned off' };
 		const id = youtubeId(u);
-		if (!id || !YT_ID.test(id)) {
-			return { error: u.searchParams.has('list') ? 'Playlists are not supported yet; paste a single video link' : 'That is not a YouTube video link' };
+		const list = u.searchParams.get('list');
+		const goodList = list !== null && YT_LIST_ID.test(list);
+		if (id && YT_ID.test(id)) {
+			return {
+				plugin: 'ytdlp',
+				source: youtubeSource(id),
+				label: `YouTube ${id}`,
+				...(goodList && { playlistUrl: youtubeListSource(list) })
+			};
 		}
-		return { plugin: 'ytdlp', source: youtubeSource(id), label: `YouTube ${id}` };
+		if (id === null && u.pathname === '/playlist' && list !== null) {
+			if (goodList) return { plugin: 'ytdlp', source: youtubeListSource(list), label: `playlist ${list}` };
+			if (/^(?:WL|LL|LM)$/.test(list)) return { error: 'Watch later and liked videos are private to your account. Use a public or unlisted playlist' };
+			if (list.startsWith('RD')) return { error: 'Mixes change for every listener and can’t be imported. Use a regular playlist' };
+		}
+		return { error: 'That is not a YouTube video or playlist link' };
 	}
 
 	if (ARCHIVE_HOSTS.has(host)) {

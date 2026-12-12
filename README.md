@@ -76,7 +76,7 @@ Upload your own tracks from a phone or a computer, then stream them anywhere, **
 - **Most played.** Play counts, all time, last 30 days or this year. A play counts after 30 seconds, or half the track if that's sooner.
 - **Invite-only.** One owner and up to 6 invited people, with roles, storage quotas, lock mode, an audit log and a usage panel.
 - **Fills in the gaps.** Optional MusicBrainz and Last.fm lookups for missing album, year and genre.
-- **Imports.** Optional plugins for YouTube (through yt-dlp, on a [worker you run at home](./worker/README.md)) and the Internet Archive.
+- **Imports.** Optional plugins for YouTube videos and playlists (through yt-dlp, on a [worker you run at home](./worker/README.md)) and the Internet Archive.
 
 ## Get started
 
