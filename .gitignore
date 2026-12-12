@@ -29,3 +29,6 @@ vite.config.ts.timestamp-*
 # Playwright
 /test-results
 /playwright-report
+
+# yt-dlp for the import worker
+/.venv
