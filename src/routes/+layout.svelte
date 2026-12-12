@@ -132,7 +132,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		padding: calc(0.25rem + env(safe-area-inset-top, 0px)) 0.5rem 0.25rem 1rem;
+		padding: calc(0.25rem + var(--safe-top)) 0.5rem 0.25rem 1rem;
 		background: rgba(13, 15, 18, 0.92);
 		backdrop-filter: blur(12px);
 	}
@@ -160,7 +160,7 @@
 		right: 0;
 		bottom: 0;
 		height: calc(var(--tabbar-h) + var(--safe-bottom));
-		padding-bottom: var(--safe-bottom);
+		padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
 		display: flex;
 		background: var(--bg);
 		border-top: 1px solid var(--line);
@@ -195,7 +195,7 @@
 			display: flex;
 			flex-direction: column;
 			gap: 1.5rem;
-			padding: 1.25rem 0.75rem calc(var(--player-h) + 1rem);
+			padding: calc(1.25rem + var(--safe-top)) 0.75rem calc(var(--player-h) + var(--safe-bottom) + 1rem);
 			border-right: 1px solid var(--line);
 		}
 
@@ -220,9 +220,11 @@
 			font-weight: 600;
 		}
 
-		.sidebar nav a:hover {
-			background: var(--bg-hover);
-			color: var(--text);
+		@media (hover: hover) {
+			.sidebar nav a:hover {
+				background: var(--bg-hover);
+				color: var(--text);
+			}
 		}
 
 		.sidebar nav a.active {
@@ -240,7 +242,7 @@
 		}
 
 		main {
-			padding: 2rem 2rem calc(var(--player-h) + 2rem);
+			padding: calc(2rem + var(--safe-top)) 2rem calc(var(--player-h) + var(--safe-bottom) + 2rem);
 		}
 
 		.tabbar {

@@ -306,7 +306,7 @@
 	.warn {
 		margin: 0;
 		font-size: 0.85rem;
-		color: var(--warning, #e0b050);
+		color: var(--warn);
 	}
 
 	.head {

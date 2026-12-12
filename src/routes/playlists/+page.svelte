@@ -273,8 +273,10 @@
 		color: inherit;
 	}
 
-	.tile:hover {
-		background: var(--bg-raised);
+	@media (hover: hover) {
+		.tile:hover {
+			background: var(--bg-raised);
+		}
 	}
 
 	.art {

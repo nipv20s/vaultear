@@ -123,8 +123,10 @@
 		border-radius: 10px;
 	}
 
-	li:hover {
-		background: var(--bg-raised);
+	@media (hover: hover) {
+		li:hover {
+			background: var(--bg-raised);
+		}
 	}
 
 	.row {

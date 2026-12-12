@@ -149,9 +149,14 @@
 		text-align: center;
 	}
 
-	.drop:hover,
 	.drop.dragging {
 		border-color: var(--accent);
+	}
+
+	@media (hover: hover) {
+		.drop:hover {
+			border-color: var(--accent);
+		}
 	}
 
 	.drop:focus-within {

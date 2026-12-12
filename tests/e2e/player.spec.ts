@@ -28,6 +28,9 @@ test('the player pauses and resumes, from the player bar and from the track row'
 	await bar.getByRole('button', { name: 'Play' }).click();
 	await expect.poll(async () => (await audio(page)).time, { timeout: 10_000 }).toBeGreaterThan(stoppedAt + 0.3);
 
+	// Screen readers hear a time, not a number of seconds.
+	await expect(bar.getByRole('slider', { name: 'Seek' })).toHaveAttribute('aria-valuetext', /^0:\d\d of 1:00$/);
+
 	// The row of the playing track pauses it too.
 	await page.getByRole('button', { name: 'Pause Pause Test' }).first().click();
 	await expect.poll(async () => (await audio(page)).paused).toBe(true);

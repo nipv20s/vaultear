@@ -22,6 +22,11 @@
 
 	const track = $derived(player.current);
 
+	/** What a screen reader says for the seek bar, instead of a bare number of seconds. */
+	const position = $derived(
+		`${formatDuration(currentTime * 1000 || 1)}${duration ? ` of ${formatDuration(duration * 1000)}` : ''}`
+	);
+
 	function report(playId: string, trackId: string, ms: number) {
 		if (!playId || ms <= 0) return;
 		// Queued in localStorage when offline, sent when the connection returns.
@@ -194,6 +199,7 @@
 				value={currentTime}
 				oninput={seek}
 				aria-label="Seek"
+				aria-valuetext={position}
 			/>
 			<span class="time">{formatDuration(duration * 1000)}</span>
 		</div>
@@ -211,7 +217,7 @@
 		grid-template-areas: 'info controls' 'seek seek';
 		align-items: center;
 		gap: 0 0.5rem;
-		padding: 0.4rem 0.75rem 0.3rem;
+		padding: 0.4rem calc(0.75rem + var(--safe-right)) 0.3rem calc(0.75rem + var(--safe-left));
 		background: rgba(22, 26, 32, 0.96);
 		backdrop-filter: blur(12px);
 		border-top: 1px solid var(--line);
@@ -294,8 +300,8 @@
 	@media (min-width: 720px) {
 		.player {
 			bottom: 0;
-			left: 220px;
-			padding: 0.6rem 1.5rem;
+			left: calc(220px + var(--safe-left));
+			padding: 0.6rem calc(1.5rem + var(--safe-right)) calc(0.6rem + var(--safe-bottom)) 1.5rem;
 		}
 	}
 </style>

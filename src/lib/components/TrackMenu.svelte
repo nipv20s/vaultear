@@ -236,7 +236,7 @@
 		width: min(28rem, 100vw);
 		max-height: 85dvh;
 		padding: 0.75rem 1rem 1rem;
-		border: 1px solid var(--border, #333);
+		border: 1px solid var(--line);
 		border-radius: 16px;
 		background: var(--bg-raised);
 		color: var(--text);
@@ -253,7 +253,7 @@
 			width: 100vw;
 			max-width: 100vw;
 			border-radius: 16px 16px 0 0;
-			padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+			padding-bottom: calc(1rem + var(--safe-bottom));
 		}
 	}
 
@@ -297,8 +297,10 @@
 		cursor: pointer;
 	}
 
-	.items button:hover:not(:disabled) {
-		background: var(--bg);
+	@media (hover: hover) {
+		.items button:hover:not(:disabled) {
+			background: var(--bg);
+		}
 	}
 
 	.items button:disabled {
