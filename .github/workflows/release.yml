@@ -46,7 +46,7 @@ jobs:
         run: |
           docker run -d --name app -p 3000:3000 -e ORIGIN=http://localhost:3000 \
             -e AUTH_SECRET=ci-placeholder-secret-at-least-32-characters \
-            -e SETUP_TOKEN=ci-placeholder "app:$ARCH"
+            -e SETUP_TOKEN=ci-placeholder-setup-token "app:$ARCH"
           if ! curl -fsSL --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:3000/login; then
             docker logs app
             exit 1
