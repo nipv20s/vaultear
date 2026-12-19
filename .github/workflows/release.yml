@@ -1,0 +1,79 @@
+name: Release
+
+# Push a tag such as v0.1.0 to publish the app image to ghcr.io/<owner>/vaultear.
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+
+  # Each platform builds and is tested on its own hardware, so nothing is emulated.
+  build:
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TAG: ${{ github.ref_name }}
+      ARCH: ${{ matrix.arch }}
+      IMAGE: ghcr.io/${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the tag matches package.json
+        run: test "$TAG" = "v$(jq -r .version package.json)"
+      - name: Build
+        run: |
+          docker build \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=${TAG#v}" \
+            --label "org.opencontainers.image.licenses=AGPL-3.0-only" \
+            -t "app:$ARCH" .
+      - name: Start it and wait for a page
+        run: |
+          docker run -d --name app -p 3000:3000 -e ORIGIN=http://localhost:3000 \
+            -e AUTH_SECRET=ci-placeholder-secret-at-least-32-characters \
+            -e SETUP_TOKEN=ci-placeholder "app:$ARCH"
+          if ! curl -fsSL --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:3000/login; then
+            docker logs app
+            exit 1
+          fi
+      - name: Push
+        run: |
+          image="${IMAGE,,}:${TAG#v}-$ARCH"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag "app:$ARCH" "$image"
+          docker push "$image"
+
+  publish:
+    needs: [check, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write
+    env:
+      TAG: ${{ github.ref_name }}
+      IMAGE: ghcr.io/${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Combine both platforms under one tag
+        run: |
+          image="${IMAGE,,}"
+          version="${TAG#v}"
+          tags=(-t "$image:$version")
+          # Pre-releases such as v1.0.0-beta.1 don't become latest.
+          [[ "$version" == *-* ]] || tags+=(-t "$image:latest")
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create "${tags[@]}" "$image:$version-amd64" "$image:$version-arm64"

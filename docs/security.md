@@ -16,4 +16,4 @@ VaultEar is designed around the OWASP Top 10.
 
 ## Reporting a vulnerability
 
-Please report vulnerabilities privately to the maintainer rather than in a public issue.
+Please [report vulnerabilities privately on GitHub](https://github.com/nipv20s/vaultear/security/advisories/new) rather than in a public issue.

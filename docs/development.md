@@ -74,6 +74,12 @@ tests/screenshots/        README screenshot generator
 worker/                   companion worker for yt-dlp, with its own README and Dockerfile
 ```
 
+## Releasing
+
+1. Run `npm version <new version> --no-git-tag-version`, then commit and push to `main`.
+2. Once CI passes, tag that commit and push the tag: `git tag -a v0.1.0 -m v0.1.0 && git push origin v0.1.0`.
+3. The release workflow tests the app image and publishes it to the GitHub Container Registry. When it finishes, create the GitHub release from the tag.
+
 ## Contributing
 
 Contributions are welcome. For anything larger than a small fix, please open an issue first to discuss it. Run `npm run check`, `npm test` and the browser tests before opening a pull request.
