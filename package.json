@@ -46,6 +46,14 @@
 		"music-metadata": "^13.2.2",
 		"zod": "^4.6.7"
 	},
+	"overrides": {
+		"@mapbox/node-pre-gyp": {
+			"tar": "^8.0.2"
+		},
+		"@esbuild-kit/core-utils": {
+			"esbuild": "^0.25.12"
+		}
+	},
 	"description": "Private, invite-only music streaming for you and a few friends. Mobile-first PWA.",
 	"license": "AGPL-3.0-only",
 	"engines": {
