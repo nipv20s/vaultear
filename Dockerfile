@@ -5,6 +5,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+# Storage address for the Content Security Policy. Only needed with STORAGE_DRIVER=s3.
+ARG S3_ENDPOINT=""
 # Env vars are validated when SvelteKit syncs; this placeholder only satisfies the build.
 # The real AUTH_SECRET is read at runtime and is never baked into the image.
 RUN AUTH_SECRET=build-placeholder-not-used-at-runtime-000000 ADAPTER=node npm run build \
