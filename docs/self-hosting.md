@@ -17,12 +17,27 @@ Then open `https://your.domain/setup`, enter `SETUP_TOKEN`, and create the owner
 - `ORIGIN` must be the exact address people use, or form submissions are rejected.
 - Behind a reverse proxy, set `ADDRESS_HEADER` and `XFF_DEPTH` (see [compose.yaml](../compose.yaml)), so rate limits see real client addresses.
 
-Optional profiles:
+### Prebuilt image
+
+Each release is also published as an image for Intel/AMD and ARM (such as a Raspberry Pi), so you can skip the build:
+
+```sh
+docker run -d --name vaultear --restart unless-stopped -p 3000:3000 \
+  --env-file .env -e ORIGIN=https://your.domain \
+  -v vaultear-data:/app/data ghcr.io/nipv20s/vaultear:latest
+```
+
+It is for local disk storage only (`STORAGE_DRIVER=local`). With S3-compatible storage, build the app yourself with `S3_ENDPOINT` set, because the storage address goes into the Content Security Policy at build time.
+
+### Optional profiles
+
 
 | Command | Adds |
 | --- | --- |
 | `docker compose --profile s3 up -d` | A MinIO server, for S3-style storage on your own machine |
 | `docker compose --profile worker up -d` | The [YouTube import worker](../worker/README.md), next to the app |
+
+MinIO has no default login. Set `S3_ACCESS_KEY_ID` and a random `S3_SECRET_ACCESS_KEY` of at least 32 characters in `.env` first, or it won't start ([.env.example](../.env.example) has a command to generate one). Its admin console is only reachable from the server itself, at `http://localhost:9001`.
 
 ## Without Docker
 

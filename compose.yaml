@@ -35,16 +35,25 @@ services:
   # Optional S3-compatible storage. Start with: docker compose --profile s3 up -d
   # then set STORAGE_DRIVER=s3, S3_ENDPOINT=http://localhost:9000 (as browsers see it),
   # S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY in .env, and create the bucket.
+  # There is no default login: MinIO won't start until you set your own (see .env.example).
   minio:
     profiles: ["s3"]
     image: minio/minio:latest
-    command: server /data --console-address ":9001"
+    # Checked here rather than with a required variable, which would also stop people who don't use MinIO.
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        if [ -z "$$MINIO_ROOT_USER" ] || [ "$${#MINIO_ROOT_PASSWORD}" -lt 32 ]; then
+          echo "MinIO not started: set S3_ACCESS_KEY_ID and an S3_SECRET_ACCESS_KEY of at least 32 characters in .env" >&2
+          exit 1
+        fi
+        exec minio server /data --console-address ":9001"
     restart: unless-stopped
     environment:
-      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-vaultear}
-      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:-change-me-please}
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:-}
     ports:
       - "9000:9000"
-      - "9001:9001"
+      - "127.0.0.1:9001:9001" # admin console, only reachable from this machine
     volumes:
       - ./data/minio:/data
